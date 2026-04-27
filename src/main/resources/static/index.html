@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Concert Management System</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      max-width: 960px;
+      margin: 40px auto;
+      padding: 0 20px;
+      background: #f0f2f5;
+      color: #333;
+    }
+    h1 {
+      text-align: center;
+      color: #1a1a2e;
+      font-size: 2rem;
+      margin-bottom: 30px;
+      padding: 20px;
+      background: linear-gradient(135deg, #1a1a2e, #16213e);
+      color: white;
+      border-radius: 10px;
+      letter-spacing: 1px;
+    }
+    h2 { color: #1a1a2e; margin-bottom: 15px; font-size: 1.2rem; }
+    .section {
+      background: white;
+      padding: 24px;
+      margin: 20px 0;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-size: 14px;
+      transition: border-color 0.2s;
+    }
+    input:focus { outline: none; border-color: #4f46e5; }
+    button {
+      padding: 10px 20px;
+      background: #4f46e5;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      transition: background 0.2s;
+    }
+    button:hover { background: #4338ca; }
+    button.delete { background: #e53935; }
+    button.delete:hover { background: #c62828; }
+    button.refresh { background: #0891b2; margin-bottom: 12px; }
+    button.refresh:hover { background: #0e7490; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+    th {
+      background: #1a1a2e;
+      color: white;
+      padding: 12px 10px;
+      text-align: left;
+      font-weight: 600;
+    }
+    td { padding: 10px; border-bottom: 1px solid #eee; }
+    tr:hover td { background: #f8f9ff; }
+    .msg {
+      margin-top: 10px;
+      padding: 10px 14px;
+      border-radius: 6px;
+      font-weight: 600;
+      display: none;
+    }
+    .msg.success { background: #d1fae5; color: #065f46; display: block; }
+    .msg.error { background: #fee2e2; color: #991b1b; display: block; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .badge-green { background: #d1fae5; color: #065f46; }
+    .badge-red { background: #fee2e2; color: #991b1b; }
+    .empty-row td { text-align: center; color: #999; padding: 20px; }
+  </style>
+</head>
+<body>
+  <h1>🎵 Concert Management System</h1>
+
+  <!-- Add Concert -->
+  <div class="section">
+    <h2>➕ Add New Concert</h2>
+    <div class="form-grid">
+      <input id="cname" placeholder="Concert Name"/>
+      <input id="artist" placeholder="Artist"/>
+      <input id="venue" placeholder="Venue"/>
+      <input id="date" placeholder="Date (e.g. 2025-12-01)"/>
+      <input id="price" placeholder="Price (₹)" type="number"/>
+      <input id="seats" placeholder="Total Seats" type="number"/>
+    </div>
+    <button onclick="addConcert()">Add Concert</button>
+    <div id="addMsg" class="msg"></div>
+  </div>
+
+  <!-- All Concerts -->
+  <div class="section">
+    <h2>🎤 All Concerts</h2>
+    <button class="refresh" onclick="loadConcerts()">🔄 Refresh</button>
+    <table id="concertTable">
+      <thead>
+        <tr><th>ID</th><th>Name</th><th>Artist</th><th>Venue</th><th>Date</th><th>Price</th><th>Seats</th><th>Action</th></tr>
+      </thead>
+      <tbody id="concertBody">
+        <tr class="empty-row"><td colspan="8">Loading...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Book a Seat -->
+  <div class="section">
+    <h2>🎟️ Book a Seat</h2>
+    <div class="form-grid">
+      <input id="bookConcertId" placeholder="Concert ID" type="number"/>
+      <input id="bookName" placeholder="Your Name"/>
+      <input id="bookEmail" placeholder="Your Email"/>
+      <input id="bookSeats" placeholder="Number of Seats" type="number"/>
+    </div>
+    <button onclick="bookSeat()">Book Now</button>
+    <div id="bookMsg" class="msg"></div>
+  </div>
+
+  <!-- All Bookings -->
+  <div class="section">
+    <h2>📋 All Bookings</h2>
+    <button class="refresh" onclick="loadBookings()">🔄 Refresh</button>
+    <table id="bookingTable">
+      <thead>
+        <tr><th>ID</th><th>Concert</th><th>Name</th><th>Email</th><th>Seats</th></tr>
+      </thead>
+      <tbody id="bookingBody">
+        <tr class="empty-row"><td colspan="5">No bookings yet.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    const API = '/api';
+
+    function showMsg(id, text, isError) {
+      const el = document.getElementById(id);
+      el.textContent = text;
+      el.className = 'msg ' + (isError ? 'error' : 'success');
+      setTimeout(() => { el.className = 'msg'; }, 4000);
+    }
+
+    async function loadConcerts() {
+      try {
+        const res = await fetch(`${API}/concerts`);
+        const data = await res.json();
+        const tbody = document.getElementById('concertBody');
+        if (data.length === 0) {
+          tbody.innerHTML = '<tr class="empty-row"><td colspan="8">No concerts found. Add one above!</td></tr>';
+          return;
+        }
+        tbody.innerHTML = data.map(c => `
+          <tr>
+            <td><strong>${c.id}</strong></td>
+            <td>${c.name}</td>
+            <td>${c.artist}</td>
+            <td>${c.venue}</td>
+            <td>${c.date}</td>
+            <td>₹${c.price.toLocaleString()}</td>
+            <td>
+              <span class="badge ${c.availableSeats > 0 ? 'badge-green' : 'badge-red'}">
+                ${c.availableSeats}/${c.totalSeats}
+              </span>
+            </td>
+            <td><button class="delete" onclick="deleteConcert(${c.id})">🗑 Delete</button></td>
+          </tr>`).join('');
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    async function addConcert() {
+      const name = document.getElementById('cname').value.trim();
+      const artist = document.getElementById('artist').value.trim();
+      const venue = document.getElementById('venue').value.trim();
+      const date = document.getElementById('date').value.trim();
+      const price = parseFloat(document.getElementById('price').value);
+      const seats = parseInt(document.getElementById('seats').value);
+
+      if (!name || !artist || !venue || !date || isNaN(price) || isNaN(seats)) {
+        showMsg('addMsg', 'Please fill in all fields correctly.', true);
+        return;
+      }
+
+      const concert = { name, artist, venue, date, price, totalSeats: seats, availableSeats: seats };
+      try {
+        const res = await fetch(`${API}/concerts`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(concert)
+        });
+        if (res.ok) {
+          showMsg('addMsg', `Concert "${name}" added successfully!`, false);
+          ['cname','artist','venue','date','price','seats'].forEach(id => document.getElementById(id).value = '');
+          loadConcerts();
+        }
+      } catch (e) {
+        showMsg('addMsg', 'Error adding concert.', true);
+      }
+    }
+
+    async function deleteConcert(id) {
+      if (!confirm(`Delete concert ID ${id}?`)) return;
+      try {
+        await fetch(`${API}/concerts/${id}`, { method: 'DELETE' });
+        loadConcerts();
+      } catch (e) {
+        alert('Error deleting concert.');
+      }
+    }
+
+    async function bookSeat() {
+      const id = document.getElementById('bookConcertId').value.trim();
+      const userName = document.getElementById('bookName').value.trim();
+      const userEmail = document.getElementById('bookEmail').value.trim();
+      const numberOfSeats = parseInt(document.getElementById('bookSeats').value);
+
+      if (!id || !userName || !userEmail || isNaN(numberOfSeats) || numberOfSeats < 1) {
+        showMsg('bookMsg', 'Please fill in all booking fields correctly.', true);
+        return;
+      }
+
+      try {
+        const res = await fetch(`${API}/concerts/${id}/book`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userName, userEmail, numberOfSeats })
+        });
+        const msg = await res.text();
+        const isError = msg !== 'Booking successful!';
+        showMsg('bookMsg', msg, isError);
+        if (!isError) {
+          ['bookConcertId','bookName','bookEmail','bookSeats'].forEach(i => document.getElementById(i).value = '');
+          loadConcerts();
+          loadBookings();
+        }
+      } catch (e) {
+        showMsg('bookMsg', 'Error processing booking.', true);
+      }
+    }
+
+    async function loadBookings() {
+      try {
+        const res = await fetch(`${API}/bookings`);
+        const data = await res.json();
+        const tbody = document.getElementById('bookingBody');
+        if (data.length === 0) {
+          tbody.innerHTML = '<tr class="empty-row"><td colspan="5">No bookings yet.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = data.map(b => `
+          <tr>
+            <td><strong>${b.id}</strong></td>
+            <td>${b.concert.name}</td>
+            <td>${b.userName}</td>
+            <td>${b.userEmail}</td>
+            <td>${b.numberOfSeats}</td>
+          </tr>`).join('');
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    // Load on page open
+    loadConcerts();
+    loadBookings();
+  </script>
+</body>
+</html>
