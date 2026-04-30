@@ -1,0 +1,20 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: concert-app
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: concert-app
+  template:
+    metadata:
+      labels:
+        app: concert-app
+    spec:
+      containers:
+      - name: concert-app
+        image: prachi592/concert-app:latest  
+        imagePullPolicy: Always             
+        ports:
+        - containerPort: 8080
